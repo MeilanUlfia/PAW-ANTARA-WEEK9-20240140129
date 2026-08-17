@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="id" data-bs-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Todo API - PAW Antara Week 9</title>
+  <!-- Bootstrap 5 CSS -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <style>
+    body { background-color: #0f172a; color: #f8fafc; }
+    .card { background-color: #1e293b; border-radius: 12px; box-shadow: 0 10px 15px -3px rgba(0,0,0,0.5); border: 1px solid #334155; }
+    .hidden { display: none !important; }
+    .bg-custom { background-color: #10b981 !important; }
+    .btn-custom { background-color: #10b981; color: #022c22; border: none; font-weight: 600; }
+    .btn-custom:hover { background-color: #059669; color: white; }
+    .text-custom { color: #10b981; }
+    .nav-pills .nav-link.active { background-color: #10b981 !important; color: #022c22 !important; font-weight: 600; }
+    .nav-pills .nav-link { color: #34d399; }
+    .list-group-item { background-color: #1e293b; border-color: #334155; color: #f8fafc; }
+    .form-control { background-color: #0f172a; border-color: #334155; color: #f8fafc; }
+    .form-control:focus { background-color: #0f172a; color: #f8fafc; border-color: #10b981; box-shadow: 0 0 0 0.25rem rgba(16, 185, 129, 0.25); }
+  </style>
+</head>
+<body>
+
+  <!-- Navbar -->
+  <nav class="navbar navbar-expand-lg navbar-dark bg-custom mb-4 shadow-sm">
+    <div class="container">
+      <a class="navbar-brand" href="#">TodoApp</a>
+      <div class="d-flex">
+        <button id="navLogoutBtn" class="btn btn-outline-light hidden" onclick="logout()">Logout</button>
+      </div>
+    </div>
+  </nav>
+
+  <div class="container">
+    
+    <!-- Alert Container -->
+    <div id="alertContainer"></div>
+
+    <!-- Auth Section (Login & Register) -->
+    <div id="authSection" class="row justify-content-center">
+      <div class="col-md-5">
+        <div class="card p-4">
+          <ul class="nav nav-pills nav-justified mb-3" id="authTab" role="tablist">
+            <li class="nav-item" role="presentation">
+              <button class="nav-link active" id="login-tab" data-bs-toggle="pill" data-bs-target="#loginForm" type="button" role="tab">Login</button>
+            </li>
+            <li class="nav-item" role="presentation">
+              <button class="nav-link" id="register-tab" data-bs-toggle="pill" data-bs-target="#registerForm" type="button" role="tab">Register</button>
+            </li>
+          </ul>
+          
+          <div class="tab-content" id="authTabContent">
+            <!-- Login Form -->
+            <div class="tab-pane fade show active" id="loginForm" role="tabpanel">
+              <form id="formLogin" onsubmit="handleLogin(event)">
+                <div class="mb-3">
+                  <label class="form-label">Username</label>
+                  <input type="text" class="form-control" id="loginUsername" required>
+                </div>
+                <div class="mb-3">
+                  <label class="form-label">Password</label>
+                  <input type="password" class="form-control" id="loginPassword" required>
+                </div>
+                <button type="submit" class="btn btn-custom w-100">Login</button>
+              </form>
+            </div>
+            
+            <!-- Register Form -->
+            <div class="tab-pane fade" id="registerForm" role="tabpanel">
+              <form id="formRegister" onsubmit="handleRegister(event)">
+                <div class="mb-3">
+                  <label class="form-label">Username</label>
+                  <input type="text" class="form-control" id="registerUsername" required>
+                </div>
+                <div class="mb-3">
+                  <label class="form-label">Password</label>
+                  <input type="password" class="form-control" id="registerPassword" required>
+                </div>
+                <button type="submit" class="btn btn-success w-100">Register</button>
+              </form>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Todo Section -->
+    <div id="todoSection" class="hidden">
+      <div class="row justify-content-center">
+        <div class="col-md-8">
+          <div class="card p-4 mb-4">
+            <h4 class="mb-3">Tambah Todo</h4>
+            <form id="formTodo" onsubmit="addTodo(event)" class="d-flex gap-2">
+              <input type="text" id="todoTitle" class="form-control" placeholder="Apa yang ingin kamu kerjakan?" required>
+              <button type="submit" class="btn btn-custom">Tambah</button>
+            </form>
+          </div>
+          
+          <div class="card p-4">
+            <h4 class="mb-3">Daftar Todo</h4>
+            <div id="todoList" class="list-group">
+              <!-- Todo items will be rendered here -->
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Bootstrap & JS -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+  <script>
+    // Utility for Alert
+    function showAlert(message, type = 'success') {
+      const container = document.getElementById('alertContainer');
+      container.innerHTML = `
+        <div class="alert alert-${type} alert-dismissible fade show" role="alert">
+          ${message}
+          <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+      `;
+      setTimeout(() => { container.innerHTML = ''; }, 3000);
+    }
+
+    // Toggle View based on auth
+    function toggleView(isLoggedIn) {
+      const authSec = document.getElementById('authSection');
+      const todoSec = document.getElementById('todoSection');
+      const logoutBtn = document.getElementById('navLogoutBtn');
+      
+      if (isLoggedIn) {
+        authSec.classList.add('hidden');
+        todoSec.classList.remove('hidden');
+        logoutBtn.classList.remove('hidden');
+        loadTodos();
+      } else {
+        authSec.classList.remove('hidden');
+        todoSec.classList.add('hidden');
+        logoutBtn.classList.add('hidden');
+      }
+    }
+
+    // AUTH: Register
+    async function handleRegister(e) {
+      e.preventDefault();
+      const username = document.getElementById('registerUsername').value;
+      const password = document.getElementById('registerPassword').value;
+
+      try {
+        const res = await fetch('/api/auth/register', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username, password })
+        });
+        const data = await res.json();
+        
+        if (data.success) {
+          showAlert('Registrasi berhasil, silahkan login', 'success');
+          document.getElementById('login-tab').click(); // switch to login tab
+          document.getElementById('formRegister').reset();
+        } else {
+          showAlert(data.message, 'danger');
+        }
+      } catch (err) {
+        showAlert('Gagal menghubungi server', 'danger');
+      }
+    }
+
+    // AUTH: Login
+    async function handleLogin(e) {
+      e.preventDefault();
+      const username = document.getElementById('loginUsername').value;
+      const password = document.getElementById('loginPassword').value;
+
+      try {
+        const res = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username, password })
+        });
+        const data = await res.json();
+        
+        if (data.success) {
+          showAlert('Login berhasil', 'success');
+          toggleView(true);
+          document.getElementById('formLogin').reset();
+        } else {
+          showAlert(data.message, 'danger');
+        }
+      } catch (err) {
+        showAlert('Gagal menghubungi server', 'danger');
+      }
+    }
+
+    // AUTH: Logout
+    async function logout() {
+      try {
+        const res = await fetch('/api/auth/logout', { method: 'POST' });
+        const data = await res.json();
+        if (data.success) {
+          showAlert('Logout berhasil', 'success');
+          toggleView(false);
+        }
+      } catch (err) {
+        showAlert('Gagal menghubungi server', 'danger');
+      }
+    }
+
+    // TODO: Load
+    async function loadTodos() {
+      try {
+        const res = await fetch('/api/todos');
+        if (res.status === 401 || res.status === 403) {
+          toggleView(false);
+          return;
+        }
+        const data = await res.json();
+        
+        if (data.success) {
+          renderTodos(data.data);
+        }
+      } catch (err) {
+        console.error('Error load todos:', err);
+      }
+    }
+
+    // TODO: Render
+    function renderTodos(todos) {
+      const list = document.getElementById('todoList');
+      list.innerHTML = '';
+      
+      if (todos.length === 0) {
+        list.innerHTML = '<div class="text-center text-muted p-3">Belum ada Todo.</div>';
+        return;
+      }
+      
+      todos.forEach(todo => {
+        const item = document.createElement('div');
+        item.className = 'list-group-item d-flex justify-content-between align-items-center';
+        item.innerHTML = `
+          <div class="d-flex align-items-center gap-3">
+            <input class="form-check-input mt-0" type="checkbox" ${todo.is_done ? 'checked' : ''} onchange="toggleTodo(${todo.id}, this.checked)">
+            <span class="${todo.is_done ? 'text-decoration-line-through text-muted' : ''}">${todo.title}</span>
+          </div>
+          <button class="btn btn-sm btn-danger" onclick="deleteTodo(${todo.id})">Hapus</button>
+        `;
+        list.appendChild(item);
+      });
+    }
+
+    // TODO: Add
+    async function addTodo(e) {
+      e.preventDefault();
+      const title = document.getElementById('todoTitle').value;
+      
+      try {
+        const res = await fetch('/api/todos', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ title })
+        });
+        const data = await res.json();
+        
+        if (data.success) {
+          document.getElementById('todoTitle').value = '';
+          loadTodos();
+        } else {
+          showAlert(data.message, 'danger');
+        }
+      } catch (err) {
+        showAlert('Gagal menambah todo', 'danger');
+      }
+    }
+
+    // TODO: Toggle Status
+    async function toggleTodo(id, is_done) {
+      try {
+        await fetch('/api/todos/' + id, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ is_done })
+        });
+        loadTodos(); // reload list
+      } catch (err) {
+        showAlert('Gagal update todo', 'danger');
+      }
+    }
+
+    // TODO: Delete
+    async function deleteTodo(id) {
+      if (!confirm('Yakin ingin menghapus todo ini?')) return;
+      
+      try {
+        await fetch('/api/todos/' + id, { method: 'DELETE' });
+        loadTodos(); // reload list
+      } catch (err) {
+        showAlert('Gagal menghapus todo', 'danger');
+      }
+    }
+
+    // Check login state on load by trying to fetch todos
+    window.onload = () => {
+      fetch('/api/todos')
+        .then(res => {
+          if (res.ok) {
+            toggleView(true);
+          } else {
+            toggleView(false);
+          }
+        })
+        .catch(() => toggleView(false));
+    };
+  </script>
+</body>
+</html>
